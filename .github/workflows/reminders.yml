@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '2-57/5 * * * *'
   workflow_dispatch:
+    inputs:
+      catchup_event_id:
+        description: 'Optional: explicitly approved one-off reminder for a lesson today'
+        required: false
+        type: string
 permissions:
   contents: write
 concurrency:
@@ -30,4 +35,5 @@ jobs:
           TELEGRAM_SESSION: ${{ secrets.TELEGRAM_SESSION }}
           STUDENTS_JSON: ${{ secrets.STUDENTS_JSON }}
           DEDUPE_KEY: ${{ secrets.DEDUPE_KEY }}
+          CATCHUP_EVENT_ID: ${{ inputs.catchup_event_id }}
           SEND_ENABLED: ${{ vars.SEND_ENABLED }}
