@@ -10,6 +10,7 @@ import logging
 import os
 import secrets
 from datetime import datetime,timedelta,timezone
+from zoneinfo import ZoneInfo
 from urllib.request import Request as HTTPRequest,urlopen
 from urllib.error import HTTPError
 from google.auth.transport.requests import Request
@@ -52,12 +53,24 @@ async def main():
     creds=Credentials.from_authorized_user_info(json.loads(os.environ['GOOGLE_TOKEN_JSON']),['https://www.googleapis.com/auth/calendar.readonly'])
     if not creds.valid: creds.refresh(Request())
     service=build('calendar','v3',credentials=creds,cache_discovery=False)
+    catchup=os.environ.get('CATCHUP_EVENT_ID','').strip() if os.environ.get('GITHUB_EVENT_NAME')=='workflow_dispatch' else ''
+    def select(event, clock):
+        if not catchup:
+            return candidate(event,clock,students)
+        if event.get('id')!=catchup:
+            return None
+        raw=event.get('start',{}).get('dateTime')
+        if not raw: return None
+        start=datetime.fromisoformat(raw.replace('Z','+00:00'))
+        if start.tzinfo is None or not clock<start<=clock+timedelta(hours=8): return None
+        if start.astimezone(ZoneInfo('Europe/Moscow')).date()!=clock.astimezone(ZoneInfo('Europe/Moscow')).date(): return None
+        return candidate(event,start-timedelta(hours=8),students)
     due=[];page=None;count=0
     while True:
         response=service.events().list(calendarId='primary',timeMin=now.isoformat(),timeMax=(now+timedelta(hours=9)).isoformat(),singleEvents=True,maxResults=250,pageToken=page).execute()
         for event in response.get('items',[]):
             count+=1
-            item=candidate(event,now,students)
+            item=select(event,now)
             if item: due.append(item)
         page=response.get('nextPageToken')
         if not page: break
@@ -90,7 +103,7 @@ async def main():
             peer=types.InputPeerUser(item['peer']['id'],item['peer']['access_hash'])
             if not await client.get_messages(peer,limit=1): continue
             latest=service.events().get(calendarId='primary',eventId=item['event_id']).execute()
-            checked=candidate(latest,datetime.now(timezone.utc),students)
+            checked=select(latest,datetime.now(timezone.utc))
             if not checked or checked['key']!=item['key'] or checked['peer']!=item['peer']: continue
             if not ledger.claim(digest): continue
             random_id=int.from_bytes(hmac.new(key,('send:'+item['key']).encode(),hashlib.sha256).digest()[:8],'big') & ((1<<63)-1)
