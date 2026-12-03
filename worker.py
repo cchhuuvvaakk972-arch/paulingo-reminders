@@ -63,6 +63,18 @@ async def main():
         if not page: break
     print(f'Calendar read OK; scanned={count}; due={len(due)}.')
     if os.environ.get('SEND_ENABLED')!='true':
+        client=TelegramClient(StringSession(os.environ['TELEGRAM_SESSION']),int(os.environ['TELEGRAM_API_ID']),os.environ['TELEGRAM_API_HASH'],request_retries=0,connection_retries=1,flood_sleep_threshold=0,timeout=15)
+        try:
+            await client.connect()
+            if not await client.is_user_authorized(): raise RuntimeError('Telegram authorization required')
+            checked=0
+            for peer in students.values():
+                if not await client.get_messages(types.InputPeerUser(peer['id'],peer['access_hash']),limit=1):
+                    raise RuntimeError('Existing student chat unavailable')
+                checked+=1
+            print(f'Telegram authorization OK; existing student chats checked={checked}.')
+        finally:
+            await client.disconnect()
         print('Preview mode: no messages sent.')
         return
     if not due: return
