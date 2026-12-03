@@ -1,0 +1,6 @@
+private/
+*.session*
+.env*
+*token*.json
+*secret*.json
+__pycache__/
