@@ -6,7 +6,7 @@ A small personal automation for payment reminders in existing Telegram conversat
 
 - Reads Google Calendar using read-only OAuth access.
 - Treats event color ID `2` as paid.
-- Checks for reminders due eight hours before a lesson; a ten-minute lateness window handles normal scheduler drift.
+- Targets eight hours before each lesson. If a check is delayed, an unpaid reminder remains eligible until the lesson starts; past lessons are skipped.
 - Re-reads the event immediately before sending. Cancelled, moved or paid events are skipped.
 - Uses an explicit private roster of pinned Telegram peer IDs, with existing chat history required.
 - Logs counts only. Credentials and contacts must be configured exclusively as repository Secrets.
@@ -19,8 +19,14 @@ Secrets: `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION`, `GOOGLE_TOK
 
 Repository variable: `SEND_ENABLED`. Sending is off unless its value is exactly `true`.
 
-Standard GitHub-hosted runners in public repositories have no runner-minute charge. Scheduled workflows can be delayed or dropped, so this is not an exact-time or guaranteed-delivery service. A missed window is skipped, not sent hours late. Public repository schedules are disabled after 60 days without repository activity; delivery ledger updates are normal repository activity, but a long inactive period requires checking/re-enabling the workflow.
+Standard GitHub-hosted runners in public repositories have no runner-minute charge. GitHub schedule events can be delayed or dropped. An independent cron-job.org job now dispatches this workflow every five minutes; the built-in GitHub schedule remains as a backup. Both paths use the same concurrency group and durable ledger. Runner queues and external timer failures can still cause delays; no exact-time or guaranteed-delivery claim is made. Public repository schedules are disabled after 60 days without repository activity, so check the built-in backup after long inactivity.
 
 Google OAuth testing-mode refresh tokens can expire; check the OAuth app's publishing status before relying on unattended operation.
 
 Never commit credentials, session files, roster exports or OAuth tokens. Do not delete/reset `state.json` or change `DEDUPE_KEY` while reminders are enabled: this can invalidate deduplication history.
+
+## Independent timer
+
+The timer calls the workflow-dispatch endpoint with POST and `{"ref":"main"}`. Its dedicated fine-grained GitHub token is limited to this repository with Actions read/write and required Metadata read-only. Google, Telegram and student credentials stay in repository Secrets. Response archiving is disabled in the external timer. The dispatch token expires on 2027-03-08 and must be replaced before that date. Do not copy the CLI account token into the timer.
+
+The setup helper is optional for API provisioning. Keep credentials out of command arguments and logs. A successful dispatch response only proves trigger acceptance: verify the resulting GitHub run and normal timed executions too.
