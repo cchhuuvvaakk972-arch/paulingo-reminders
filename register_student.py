@@ -38,7 +38,8 @@ async def main():
         if len(matches)!=1:raise RuntimeError('Exactly one existing student chat required')
         entity=matches[0];peer={'id':entity.id,'access_hash':entity.access_hash}
         if not await client.get_messages(types.InputPeerUser(**{'user_id':peer['id'],'access_hash':peer['access_hash']}),limit=1):raise RuntimeError('Existing conversation required')
-        if name in students and students[name]!=peer:raise RuntimeError('Existing roster identity differs')
+        if name in students and any(students[name].get(k)!=v for k,v in peer.items()):raise RuntimeError('Existing roster identity differs')
+        if os.environ.get('REGISTER_REMIND_WHEN_PAID')=='true':peer['remind_when_paid']=True
         students[name]=peer
         sealed=SealedBox(PublicKey(base64.b64decode(os.environ['ROSTER_PUBLIC_KEY']))).encrypt(json.dumps(students,ensure_ascii=False).encode())
         print('ENCRYPTED_ROSTER='+base64.b64encode(sealed).decode())
