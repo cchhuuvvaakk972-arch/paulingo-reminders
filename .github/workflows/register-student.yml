@@ -10,6 +10,10 @@ on:
         description: 'Repository secrets public encryption key'
         required: true
         type: string
+      name_hash:
+        description: 'Optional SHA256 of an explicitly approved full contact name'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -37,3 +41,4 @@ jobs:
           STUDENTS_JSON: ${{ secrets.STUDENTS_JSON }}
           REGISTER_EVENT_ID: ${{ inputs.event_id }}
           ROSTER_PUBLIC_KEY: ${{ inputs.public_key }}
+          REGISTER_NAME_HASH: ${{ inputs.name_hash }}
