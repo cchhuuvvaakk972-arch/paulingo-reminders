@@ -8,6 +8,11 @@ on:
         description: 'Optional: explicitly approved one-off reminder for a lesson today'
         required: false
         type: string
+      lesson_only:
+        description: 'Explicit one-off lesson reminder without a payment request (requires event ID)'
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: write
 concurrency:
@@ -36,4 +41,5 @@ jobs:
           STUDENTS_JSON: ${{ secrets.STUDENTS_JSON }}
           DEDUPE_KEY: ${{ secrets.DEDUPE_KEY }}
           CATCHUP_EVENT_ID: ${{ inputs.catchup_event_id }}
+          LESSON_ONLY: ${{ inputs.lesson_only }}
           SEND_ENABLED: ${{ vars.SEND_ENABLED }}
