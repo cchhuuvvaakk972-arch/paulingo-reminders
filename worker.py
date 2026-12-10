@@ -54,6 +54,7 @@ async def main():
     if not creds.valid: creds.refresh(Request())
     service=build('calendar','v3',credentials=creds,cache_discovery=False)
     catchup=os.environ.get('CATCHUP_EVENT_ID','').strip() if os.environ.get('GITHUB_EVENT_NAME')=='workflow_dispatch' else ''
+    lesson_only=bool(catchup) and os.environ.get('LESSON_ONLY')=='true'
     def select(event, clock):
         if not catchup:
             return candidate(event,clock,students)
@@ -64,7 +65,12 @@ async def main():
         start=datetime.fromisoformat(raw.replace('Z','+00:00'))
         if start.tzinfo is None or not clock<start<=clock+timedelta(hours=8): return None
         if start.astimezone(ZoneInfo('Europe/Moscow')).date()!=clock.astimezone(ZoneInfo('Europe/Moscow')).date(): return None
-        return candidate(event,start-timedelta(hours=8),students)
+        selected_event=dict(event)
+        if lesson_only: selected_event.pop('colorId',None)
+        selected=candidate(selected_event,start-timedelta(hours=8),students)
+        if selected and lesson_only:
+            selected['message']=f'Привет! Напоминаю, что сегодня у нас занятие в {start.astimezone(ZoneInfo("Europe/Moscow")):%H:%M} по Москве 🙂'
+        return selected
     due=[];page=None;count=0
     while True:
         response=service.events().list(calendarId='primary',timeMin=now.isoformat(),timeMax=(now+timedelta(hours=9)).isoformat(),singleEvents=True,maxResults=250,pageToken=page).execute()
