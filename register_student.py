@@ -16,7 +16,7 @@ async def main():
     event=svc.events().get(calendarId='primary',eventId=os.environ['REGISTER_EVENT_ID']).execute()
     title=event.get('summary','').strip().casefold()
     match=re.fullmatch(r'урок\s+([^()]+?)(?:\s*\([^)]*\))?',title)
-    username=re.fullmatch(r'@([A-Za-z0-9_]{5,32})',event.get('description','').strip())
+    username=re.fullmatch(r'@([A-Za-z0-9_]{5,32})',os.environ.get('REGISTER_USERNAME','').strip() or event.get('description','').strip())
     name_hash=os.environ.get('REGISTER_NAME_HASH','').strip()
     if not match or (not username and not re.fullmatch(r'[0-9a-f]{64}',name_hash)):raise RuntimeError('Unambiguous lesson and approved contact required')
     name=match.group(1).strip();target=username.group(1).casefold() if username else None
