@@ -19,6 +19,10 @@ on:
         required: false
         default: false
         type: boolean
+      username:
+        description: 'Owner-approved Telegram username for this lesson'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -48,3 +52,4 @@ jobs:
           ROSTER_PUBLIC_KEY: ${{ inputs.public_key }}
           REGISTER_NAME_HASH: ${{ inputs.name_hash }}
           REGISTER_REMIND_WHEN_PAID: ${{ inputs.remind_when_paid }}
+          REGISTER_USERNAME: ${{ inputs.username }}
