@@ -1,0 +1,56 @@
+name: Record verified manual reminder
+on:
+  workflow_dispatch:
+    inputs:
+      event_id:
+        description: 'Calendar event whose manual reminder was already verified'
+        required: true
+        type: string
+      event_start:
+        description: 'Exact ISO 8601 start of that event'
+        required: true
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: lesson-reminders
+  cancel-in-progress: false
+jobs:
+  record:
+    if: github.repository_owner == github.actor
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --disable-pip-version-check -q -r requirements.txt
+      - name: Record verified delivery without sending any message
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEDUPE_KEY: ${{ secrets.DEDUPE_KEY }}
+          EVENT_ID: ${{ inputs.event_id }}
+          EVENT_START: ${{ inputs.event_start }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import hmac
+          import os
+          import re
+          from datetime import datetime, timezone
+          from worker import Ledger
+
+          event_id = os.environ['EVENT_ID']
+          start = datetime.fromisoformat(os.environ['EVENT_START'])
+          if not re.fullmatch(r'[A-Za-z0-9_]+', event_id) or start.tzinfo is None:
+              raise ValueError('Valid calendar event and timezone required')
+          key = event_id + '|' + start.astimezone(timezone.utc).isoformat()
+          digest = hmac.new(bytes.fromhex(os.environ['DEDUPE_KEY']), key.encode(), hashlib.sha256).hexdigest()
+          ledger = Ledger()
+          if ledger.state['deliveries'].get(digest, {}).get('state') != 'sent':
+              ledger.sent(digest)
+          print('Verified manual delivery recorded; no message sent.')
+          PY
